@@ -54,6 +54,8 @@ extern volatile u32 G_u32SystemTime1s;                    /*!< @brief From main.
 extern volatile u32 G_u32SystemFlags;                     /*!< @brief From main.c */
 extern volatile u32 G_u32ApplicationFlags;                /*!< @brief From main.c */
 
+extern const u8 aau8Frame[U8_LCD_IMAGE_ROW_SIZE_25PX][U8_LCD_IMAGE_COL_BYTES_25PX];
+
 
 /***********************************************************************************************************************
 Global variable definitions with scope limited to this local application.
@@ -92,6 +94,25 @@ Promises:
 */
 void UserApp1Initialize(void)
 {
+
+  LcdClearScreen();
+  PixelBlockType sTestImage;
+  sTestImage.u16RowStart = 12;
+  sTestImage.u16ColumnStart = 0;
+  sTestImage.u16RowSize = 25;
+  sTestImage.u16ColumnSize = 25;
+
+  for (uint8_t i = 0; i < 105; i += 21) {
+    sTestImage.u16ColumnStart = i;
+    LcdLoadBitmap(&aau8Frame[0][0], &sTestImage);
+  }
+
+  sTestImage.u16RowStart = 40;
+  for (uint8_t i = 0; i < 105; i += 21) {
+    sTestImage.u16ColumnStart = i;
+    LcdLoadBitmap(&aau8Frame[0][0], &sTestImage);
+  }
+
   /* If good initialization, set state to Idle */
   if( 1 )
   {
