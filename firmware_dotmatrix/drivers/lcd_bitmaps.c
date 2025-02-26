@@ -1560,3 +1560,55 @@ const u8 aau8Frame[U8_LCD_IMAGE_ROW_SIZE_25PX][U8_LCD_IMAGE_COL_BYTES_25PX] = {
     {0x00, 0x00, 0x00, 0x00}
     };
     
+const u8 SmallFont13[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES] = { /* SmallFont13 */
+	{0x01},
+	{0x01},
+	{0x1D},
+	{0x11},
+	{0x18},
+	{0x10},
+	{0x1C},
+};
+
+const u8 SmallFont15[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES] = { /* SmallFont15 */
+    {0x01},
+    {0x01},
+    {0x1D},
+    {0x05},
+    {0x1C},
+    {0x10},
+    {0x1C},
+   };
+   
+
+const u8 SmallFont11[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES] = { /* SmallFont11 */
+    {0x02},
+    {0x02},
+    {0x0A},
+    {0x0A},
+    {0x08},
+    {0x08},
+    {0x00},
+   };
+
+const u8 SmallFont12[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES] = { /* SmallFont12 */
+    {0x01},
+    {0x01},
+    {0x1D},
+    {0x11},
+    {0x08},
+    {0x04},
+    {0x1C},
+   };
+
+const u8 SmallFont10[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES] = { /* SmallFont10 */
+    {0x01},
+    {0x01},
+    {0x1D},
+    {0x15},
+    {0x14},
+    {0x14},
+    {0x1C},
+   };
+   
+   

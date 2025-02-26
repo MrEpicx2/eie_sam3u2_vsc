@@ -55,7 +55,11 @@ extern volatile u32 G_u32SystemFlags;                     /*!< @brief From main.
 extern volatile u32 G_u32ApplicationFlags;                /*!< @brief From main.c */
 
 extern const u8 aau8Frame[U8_LCD_IMAGE_ROW_SIZE_25PX][U8_LCD_IMAGE_COL_BYTES_25PX];
-
+extern const u8 SmallFont13[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES];
+extern const u8 SmallFont15[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES];
+extern const u8 SmallFont11[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES];
+extern const u8 SmallFont12[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES];
+extern const u8 SmallFont10[U8_LCD_SMALL_FONT_ROWS][U8_LCD_SMALL_FONT_COLUMN_BYTES];
 
 /***********************************************************************************************************************
 Global variable definitions with scope limited to this local application.
@@ -96,22 +100,44 @@ void UserApp1Initialize(void)
 {
 
   LcdClearScreen();
-  PixelBlockType sTestImage;
-  sTestImage.u16RowStart = 12;
-  sTestImage.u16ColumnStart = 0;
-  sTestImage.u16RowSize = 25;
-  sTestImage.u16ColumnSize = 25;
+  PixelBlockType FrameImage;
+  FrameImage.u16RowStart = 7;
+  FrameImage.u16ColumnStart = 0;
+  FrameImage.u16RowSize = 25;
+  FrameImage.u16ColumnSize = 25;
 
   for (uint8_t i = 0; i < 105; i += 21) {
-    sTestImage.u16ColumnStart = i;
-    LcdLoadBitmap(&aau8Frame[0][0], &sTestImage);
+    FrameImage.u16ColumnStart = i;
+    LcdLoadBitmap(&aau8Frame[0][0], &FrameImage);
   }
 
-  sTestImage.u16RowStart = 40;
+  FrameImage.u16RowStart = 39;
   for (uint8_t i = 0; i < 105; i += 21) {
-    sTestImage.u16ColumnStart = i;
-    LcdLoadBitmap(&aau8Frame[0][0], &sTestImage);
+    FrameImage.u16ColumnStart = i;
+    LcdLoadBitmap(&aau8Frame[0][0], &FrameImage);
   }
+
+  
+  const char *Frames1_5[] = {"1", "2", "3", "4", "5"};
+
+  for (uint8_t i = 0, j = 8; i < 5; i++, j += 21) {
+    PixelAddressType TopFrames = {U8_LCD_SMALL_FONT_LINE0, j};
+    LcdLoadString(Frames1_5[i], LCD_FONT_SMALL, &TopFrames);
+}
+
+const char *Frames5_10[] = {"6", "7", "8", "9", "10"};  
+
+for (uint8_t i = 0, j = 8; i < 5; i++, j += 21) {
+  PixelAddressType TopFrames = {U8_LCD_SMALL_FONT_LINE4, j};
+  LcdLoadString(Frames5_10[i], LCD_FONT_SMALL, &TopFrames);
+}
+
+PixelBlockType score;
+  score.u16RowStart = U8_LCD_SMALL_FONT_LINE1;
+  score.u16ColumnStart = 9;
+  score.u16RowSize = U8_LCD_SMALL_FONT_ROWS;
+  score.u16ColumnSize = U8_LCD_SMALL_FONT_COLUMNS;
+LcdLoadBitmap(&SmallFont15[0][0], &score);
 
   /* If good initialization, set state to Idle */
   if( 1 )
