@@ -37,6 +37,8 @@ Function Declarations
 /*--------------------------------------------------------------------------------------------------------------------*/
 void UserApp1Initialize(void);
 void UserApp1RunActiveState(void);
+void DisplayBall(u8 ball_score, const u8 **map, const char **points);
+void DisplayFrameScore(u8 f_score);
 
 
 /*------------------------------------------------------------------------------------------------------------------*/
@@ -55,7 +57,8 @@ static void UserApp1SM_Error(void);
 /**********************************************************************************************************************
 Constants / Definitions
 **********************************************************************************************************************/
-
+#define TOP_FRAMES          (u8) (U8_LCD_SMALL_FONT_LINE2 + 2)
+#define BOTTOM_FRAMES       (u8) (U8_LCD_SMALL_FONT_LINE6 + 2)
 
 #endif /* __USER_APP1_H */
 

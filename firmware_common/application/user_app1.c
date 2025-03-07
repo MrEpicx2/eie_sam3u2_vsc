@@ -45,6 +45,9 @@ All Global variable names shall start with "G_<type>UserApp1"
 ***********************************************************************************************************************/
 /* New variables */
 volatile u32 G_u32UserApp1Flags;                          /*!< @brief Global state flags */
+static PixelBlockType ball_score_img;
+static PixelAddressType ball_score_str;
+static PixelAddressType frame_score_str;
 
 
 /*--------------------------------------------------------------------------------------------------------------------*/
@@ -98,6 +101,9 @@ Promises:
 */
 void UserApp1Initialize(void)
 {
+  BladeApiInitialize();
+  BladeRequestPin(BLADE_PIN5, DIGITAL_IN);
+
 
   LcdClearScreen();
   PixelBlockType FrameImage;
@@ -132,12 +138,17 @@ for (uint8_t i = 0, j = 8; i < 5; i++, j += 21) {
   LcdLoadString(Frames5_10[i], LCD_FONT_SMALL, &TopFrames);
 }
 
-PixelBlockType score;
-  score.u16RowStart = U8_LCD_SMALL_FONT_LINE1;
-  score.u16ColumnStart = 9;
-  score.u16RowSize = U8_LCD_SMALL_FONT_ROWS;
-  score.u16ColumnSize = U8_LCD_SMALL_FONT_COLUMNS;
-LcdLoadBitmap(&SmallFont15[0][0], &score);
+ball_score_img.u16RowStart = U8_LCD_SMALL_FONT_LINE1;
+ball_score_img.u16ColumnStart = 2;
+ball_score_img.u16RowSize = U8_LCD_SMALL_FONT_ROWS;
+ball_score_img.u16ColumnSize = U8_LCD_SMALL_FONT_COLUMNS;
+
+ball_score_str.u16PixelRowAddress = U8_LCD_SMALL_FONT_LINE1;
+ball_score_str.u16PixelColumnAddress = 2;
+
+frame_score_str.u16PixelRowAddress = TOP_FRAMES;
+frame_score_str.u16PixelColumnAddress = 3;
+
 
   /* If good initialization, set state to Idle */
   if( 1 )
@@ -185,9 +196,112 @@ State Machine Function Definitions
 **********************************************************************************************************************/
 /*-------------------------------------------------------------------------------------------------------------------*/
 /* What does this state do? */
+
+void DisplayBall(u8 ball_score, const u8 **map, const char **points) {
+  if (ball_score >= 10 && ball_score < 15) {
+    const u8 *score_bitmap = map[ball_score - 10];  
+    LcdLoadBitmap(score_bitmap, &ball_score_img);
+  } 
+  
+  else if (ball_score == 15) {
+    const u8 *score_bitmap = map[4];
+    LcdLoadBitmap(score_bitmap, &ball_score_img);
+  }
+  
+  else if (ball_score == 0) {
+    LcdLoadString(points[ball_score], LCD_FONT_SMALL, &ball_score_str);
+  }
+
+  else {
+    LcdLoadString(points[ball_score - 1], LCD_FONT_SMALL, &ball_score_str);
+  }
+}
+
+void DisplayFrameScore(u8 f_score) {
+  const char ascii_no[4];
+  NumberToAscii(f_score, ascii_no);
+  LcdLoadString(ascii_no, LCD_FONT_SMALL, &frame_score_str);
+
+}
+
 static void UserApp1SM_Idle(void)
 {
-     
+  const char *scores[] = {"-", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "15"};
+  const u8 temp_scores[] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15};
+  // Create a lookup table mapping scores to font bitmaps
+  const u8 *score_map[] = {SmallFont10[0], SmallFont11[0], SmallFont12[0], SmallFont13[0], SmallFont15[0]};
+
+  static u8 i = 0;
+  static u8 ball_no = 0;
+  static u8 frame = 0;
+  static u8 all_balls[10][3] = {0};
+  static u8 frame_scores[10] = {0};
+  static u8 balls_sum = 0;
+  static bool frame_complete = FALSE;
+
+  DisplayFrameScore(frame_scores[frame]);
+
+  if (WasButtonPressed(BUTTON1)) {
+    ButtonAcknowledge(BUTTON1);
+    i++;
+    DebugPrintf(scores[i]);
+    if (i >= sizeof(scores) / sizeof(scores[0])) i = 0;
+  }
+
+  if (WasButtonPressed(BUTTON0)) {
+    ButtonAcknowledge(BUTTON0);
+    all_balls[frame][ball_no] += temp_scores[i];
+
+    for (int j = 0; j < 3; j++) {  // Iterate over the 3 ball scores in the frame
+      balls_sum += all_balls[frame][j];  // Add each ball score to sum
+      if (balls_sum == 15) {
+        frame_complete = TRUE;
+        break;
+      }
+      balls_sum = 0;
+    }
+
+
+
+    if (frame_complete || ball_no == 2) {
+      DebugPrintf("Frame complete");
+      switch (ball_no) {
+        case 0:
+          LcdLoadString("X", LCD_FONT_SMALL, &ball_score_str);
+          ball_score_img.u16ColumnStart += 21;
+          ball_score_str.u16PixelColumnAddress += 21;
+          break;
+
+        case 1:
+          LcdLoadString("/", LCD_FONT_SMALL, &ball_score_str);
+          ball_score_img.u16ColumnStart += 14;
+          ball_score_str.u16PixelColumnAddress += 14;
+          break;
+
+        case 2:
+          DisplayBall(all_balls[frame][ball_no], score_map, scores);
+          ball_score_img.u16ColumnStart += 7;
+          ball_score_str.u16PixelColumnAddress += 7;
+          break;
+      }
+      frame_scores[frame] = balls_sum;
+      
+      ball_no = 0;
+      balls_sum = 0;
+      frame++;
+      frame_complete = FALSE;
+
+
+    }
+
+    else {    // frame not complete; not all pins knocked down and not ball 3 (index 2)
+      DisplayBall(all_balls[frame][ball_no], score_map, scores);
+      ball_no++;
+      ball_score_img.u16ColumnStart += 7;
+      ball_score_str.u16PixelColumnAddress += 7;
+    }
+  
+  }   
 } /* end UserApp1SM_Idle() */
      
 
