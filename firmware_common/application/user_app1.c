@@ -97,6 +97,10 @@ void UserApp1Initialize(void)
   AT91C_BASE_PIOB->PIO_PER  |= PB_03_BLADE_AN0;  /* enable PIO control by writing a one just to the PB_03 bit (bit 4) */
   AT91C_BASE_PIOB->PIO_ODR |= PB_03_BLADE_AN0; /* set pin to input by writing the disable bit just to the PB_03 bit (bit 4)*/
 
+  BladeRequestPin(BLADE_PIN5, DIGITAL_IN);
+  AT91C_BASE_PIOA->PIO_PER  |= PA_14_BLADE_MOSI;  /* enable PIO control by writing a one just to the PA_14 bit (bit 15) */
+  AT91C_BASE_PIOA->PIO_ODR |= PA_14_BLADE_MOSI; /* set pin to input by writing the disable bit just to the PA_14 bit (bit 15)*/
+
 
   /* If good initialization, set state to Idle */
   if( 1 )
@@ -146,9 +150,22 @@ State Machine Function Definitions
 /* What does this state do? */
 static void UserApp1SM_Idle(void)
 { 
-  if (WasButtonPressed(BUTTON0)){
+  if (WasButtonPressed(BUTTON0)) {
     ButtonAcknowledge(BUTTON0);
-    if( AT91C_BASE_PIOB->PIO_PDSR  &  PB_03_BLADE_AN0 )
+    if (AT91C_BASE_PIOB->PIO_PDSR  &  PB_03_BLADE_AN0)
+    {
+      DebugPrintf("High");
+    }
+    else
+    {
+      DebugPrintf("Low");
+    /* input is low (active low input is asserted)*/
+    }
+  }
+
+  if (WasButtonPressed(BUTTON1)) {
+    ButtonAcknowledge(BUTTON1);
+    if (AT91C_BASE_PIOA->PIO_PDSR  &  PA_14_BLADE_MOSI)
     {
       DebugPrintf("High");
     }
