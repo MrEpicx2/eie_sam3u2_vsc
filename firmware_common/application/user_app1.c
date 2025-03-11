@@ -218,10 +218,9 @@ void DisplayBall(u8 ball_score, const u8 **map, const char **points) {
 }
 
 void DisplayFrameScore(u8 f_score) {
-  const char ascii_no[4];
+  u8 ascii_no[4];
   NumberToAscii(f_score, ascii_no);
   LcdLoadString(ascii_no, LCD_FONT_SMALL, &frame_score_str);
-
 }
 
 static void UserApp1SM_Idle(void)
@@ -238,8 +237,13 @@ static void UserApp1SM_Idle(void)
   static u8 frame_scores[10] = {0};
   static u8 balls_sum = 0;
   static bool frame_complete = FALSE;
+  static u8 counter;
 
-  DisplayFrameScore(frame_scores[frame]);
+  frame_score_str.u16PixelColumnAddress = 3;
+  for (counter = 0; counter <= 10; counter++) {
+    if (frame_scores[counter] != 0 && counter < 5) DisplayFrameScore(frame_scores[counter]);
+    frame_score_str.u16PixelColumnAddress += 21;
+  }
 
   if (WasButtonPressed(BUTTON1)) {
     ButtonAcknowledge(BUTTON1);
@@ -250,15 +254,15 @@ static void UserApp1SM_Idle(void)
 
   if (WasButtonPressed(BUTTON0)) {
     ButtonAcknowledge(BUTTON0);
-    all_balls[frame][ball_no] += temp_scores[i];
-
+    all_balls[frame][ball_no] += temp_scores[i];    // Put in that ball's score
+    
+    balls_sum = 0;
     for (int j = 0; j < 3; j++) {  // Iterate over the 3 ball scores in the frame
       balls_sum += all_balls[frame][j];  // Add each ball score to sum
       if (balls_sum == 15) {
         frame_complete = TRUE;
         break;
       }
-      balls_sum = 0;
     }
 
 
@@ -285,9 +289,10 @@ static void UserApp1SM_Idle(void)
           break;
       }
       frame_scores[frame] = balls_sum;
+
       
+      // Reset / adjust values
       ball_no = 0;
-      balls_sum = 0;
       frame++;
       frame_complete = FALSE;
 
