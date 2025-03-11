@@ -48,6 +48,7 @@ volatile u32 G_u32UserApp1Flags;                          /*!< @brief Global sta
 static PixelBlockType ball_score_img;
 static PixelAddressType ball_score_str;
 static PixelAddressType frame_score_str;
+static u8 prv_score = 0;
 
 
 /*--------------------------------------------------------------------------------------------------------------------*/
@@ -101,10 +102,6 @@ Promises:
 */
 void UserApp1Initialize(void)
 {
-  BladeApiInitialize();
-  BladeRequestPin(BLADE_PIN5, DIGITAL_IN);
-
-
   LcdClearScreen();
   PixelBlockType FrameImage;
   FrameImage.u16RowStart = 7;
@@ -123,7 +120,6 @@ void UserApp1Initialize(void)
     LcdLoadBitmap(&aau8Frame[0][0], &FrameImage);
   }
 
-  
   const char *Frames1_5[] = {"1", "2", "3", "4", "5"};
 
   for (uint8_t i = 0, j = 8; i < 5; i++, j += 21) {
@@ -218,9 +214,11 @@ void DisplayBall(u8 ball_score, const u8 **map, const char **points) {
 }
 
 void DisplayFrameScore(u8 f_score) {
-  u8 ascii_no[4];
-  NumberToAscii(f_score, ascii_no);
-  LcdLoadString(ascii_no, LCD_FONT_SMALL, &frame_score_str);
+  if (f_score - prv_score != 0) {
+    u8 ascii_no[4];
+    NumberToAscii(f_score, ascii_no);
+    LcdLoadString(ascii_no, LCD_FONT_SMALL, &frame_score_str);
+  }
 }
 
 static void UserApp1SM_Idle(void)
@@ -237,13 +235,38 @@ static void UserApp1SM_Idle(void)
   static u8 frame_scores[10] = {0};
   static u8 balls_sum = 0;
   static bool frame_complete = FALSE;
+  static bool frame_adjusted = FALSE;
   static u8 counter;
 
+  // Initialize postions for frame score update
   frame_score_str.u16PixelColumnAddress = 3;
-  for (counter = 0; counter <= 10; counter++) {
-    if (frame_scores[counter] != 0 && counter < 5) DisplayFrameScore(frame_scores[counter]);
+  frame_score_str.u16PixelRowAddress = TOP_FRAMES;
+
+  // Constantly update frame scores due to interference from updating ball scores
+  // Currently a bug where the 3 ball of frame 1 won't show tell the next ball is thrown in frame 2
+
+  for (counter = 0; counter < 10; counter++) {
+    DisplayFrameScore(frame_scores[counter] + prv_score);
+    prv_score += frame_scores[counter];
     frame_score_str.u16PixelColumnAddress += 21;
+
+    if (counter == 4) {
+      frame_score_str.u16PixelRowAddress = BOTTOM_FRAMES;   // Move onto the bottom set of frames
+      frame_score_str.u16PixelColumnAddress = 3;
+    }  
   }
+  
+  prv_score = 0;    // Reset for next frame_score update 
+
+  if (frame == 5 && frame_adjusted == FALSE) {   // Set postions to the bottom set of frames
+    ball_score_img.u16RowStart = U8_LCD_SMALL_FONT_LINE5;
+    ball_score_img.u16ColumnStart = 2;
+
+    ball_score_str.u16PixelRowAddress = U8_LCD_SMALL_FONT_LINE5;
+    ball_score_str.u16PixelColumnAddress = 2;
+    frame_adjusted = TRUE;                       // if statement will not keep executing during the 6 frame causing issues
+  }
+
 
   if (WasButtonPressed(BUTTON1)) {
     ButtonAcknowledge(BUTTON1);
@@ -255,7 +278,8 @@ static void UserApp1SM_Idle(void)
   if (WasButtonPressed(BUTTON0)) {
     ButtonAcknowledge(BUTTON0);
     all_balls[frame][ball_no] += temp_scores[i];    // Put in that ball's score
-    
+
+    // Check if frame complete with a max score of 15
     balls_sum = 0;
     for (int j = 0; j < 3; j++) {  // Iterate over the 3 ball scores in the frame
       balls_sum += all_balls[frame][j];  // Add each ball score to sum
@@ -265,7 +289,10 @@ static void UserApp1SM_Idle(void)
       }
     }
 
-
+    // Spare logic
+    if (((all_balls[frame - 1][0] + all_balls[frame - 1][1]) == 15) && ball_no == 0) {  // Check if previous frame had a spare (15 in 2 balls) and only add the first ball
+      frame_scores[frame - 1] += all_balls[frame][ball_no];   // Add the current ball onto the spare count frame
+    }
 
     if (frame_complete || ball_no == 2) {
       DebugPrintf("Frame complete");
@@ -289,23 +316,19 @@ static void UserApp1SM_Idle(void)
           break;
       }
       frame_scores[frame] = balls_sum;
-
       
-      // Reset / adjust values
+      // Reset & adjust values
       ball_no = 0;
       frame++;
       frame_complete = FALSE;
-
-
     }
 
-    else {    // frame not complete; not all pins knocked down and not ball 3 (index 2)
+    else {    // frame not complete; not all pins knocked down and not ball 3 (index #2)
       DisplayBall(all_balls[frame][ball_no], score_map, scores);
       ball_no++;
       ball_score_img.u16ColumnStart += 7;
       ball_score_str.u16PixelColumnAddress += 7;
-    }
-  
+    }  
   }   
 } /* end UserApp1SM_Idle() */
      
