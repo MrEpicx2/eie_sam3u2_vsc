@@ -38,7 +38,8 @@ Function Declarations
 void UserApp1Initialize(void);
 void UserApp1RunActiveState(void);
 void DisplayBall(u8 ball_score, const u8 **map, const char **points);
-void DisplayFrameScore(u8 f_score);
+void DisplayFrameScore(u16 f_score);
+void SpareStrikeLogic(u8 f, u8 ball);
 
 
 /*------------------------------------------------------------------------------------------------------------------*/
@@ -50,7 +51,8 @@ void DisplayFrameScore(u8 f_score);
 State Machine Declarations
 ***********************************************************************************************************************/
 static void UserApp1SM_Idle(void);    
-static void UserApp1SM_Error(void);         
+static void UserApp1SM_Error(void);   
+static void Frame10State(void);      
 
 
 

@@ -45,10 +45,6 @@ All Global variable names shall start with "G_<type>UserApp1"
 ***********************************************************************************************************************/
 /* New variables */
 volatile u32 G_u32UserApp1Flags;                          /*!< @brief Global state flags */
-static PixelBlockType ball_score_img;
-static PixelAddressType ball_score_str;
-static PixelAddressType frame_score_str;
-static u8 prv_score = 0;
 
 
 /*--------------------------------------------------------------------------------------------------------------------*/
@@ -72,6 +68,19 @@ Variable names shall start with "UserApp1_<type>" and be declared as static.
 static fnCode_type UserApp1_pfStateMachine;               /*!< @brief The state machine function pointer */
 //static u32 UserApp1_u32Timeout;                           /*!< @brief Timeout counter used across states */
 
+
+static PixelBlockType ball_score_img;
+static PixelAddressType ball_score_str;
+static PixelAddressType frame_score_str;
+static PixelAddressType confirm_score;
+static PixelBlockType clear;
+static u16 prv_score = 0;
+static u8 all_balls[10][3] = {0};
+static u16 frame_scores[10] = {0};
+const char *scores[] = {"-", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "15"};
+const u8 temp_scores[] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15};
+// Create a lookup table mapping scores to font bitmaps
+const u8 *score_map[] = {SmallFont10[0], SmallFont11[0], SmallFont12[0], SmallFont13[0], SmallFont15[0]};
 
 /**********************************************************************************************************************
 Function Definitions
@@ -145,6 +154,18 @@ ball_score_str.u16PixelColumnAddress = 2;
 frame_score_str.u16PixelRowAddress = TOP_FRAMES;
 frame_score_str.u16PixelColumnAddress = 3;
 
+confirm_score.u16PixelColumnAddress = 110;
+confirm_score.u16PixelRowAddress = U8_LCD_SMALL_FONT_LINE3 + 3;
+
+clear.u16RowStart = U8_LCD_SMALL_FONT_LINE3;
+clear.u16ColumnStart = 107;
+clear.u16RowSize = 25;
+clear.u16ColumnSize = 25;
+
+prv_score = 0;
+memset(all_balls, 0, sizeof(all_balls));
+memset(frame_scores, 0, sizeof(frame_scores));
+
 
   /* If good initialization, set state to Idle */
   if( 1 )
@@ -185,14 +206,6 @@ void UserApp1RunActiveState(void)
 /*------------------------------------------------------------------------------------------------------------------*/
 /*! @privatesection */                                                                                            
 /*--------------------------------------------------------------------------------------------------------------------*/
-
-
-/**********************************************************************************************************************
-State Machine Function Definitions
-**********************************************************************************************************************/
-/*-------------------------------------------------------------------------------------------------------------------*/
-/* What does this state do? */
-
 void DisplayBall(u8 ball_score, const u8 **map, const char **points) {
   if (ball_score >= 10 && ball_score < 15) {
     const u8 *score_bitmap = map[ball_score - 10];  
@@ -213,7 +226,7 @@ void DisplayBall(u8 ball_score, const u8 **map, const char **points) {
   }
 }
 
-void DisplayFrameScore(u8 f_score) {
+void DisplayFrameScore(u16 f_score) {
   if (f_score - prv_score != 0) {
     u8 ascii_no[4];
     NumberToAscii(f_score, ascii_no);
@@ -221,29 +234,63 @@ void DisplayFrameScore(u8 f_score) {
   }
 }
 
-static void UserApp1SM_Idle(void)
-{
-  const char *scores[] = {"-", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "15"};
-  const u8 temp_scores[] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15};
-  // Create a lookup table mapping scores to font bitmaps
-  const u8 *score_map[] = {SmallFont10[0], SmallFont11[0], SmallFont12[0], SmallFont13[0], SmallFont15[0]};
+void SpareStrikeLogic(u8 f, u8 ball) {
+  // Spare logic
+  if (((all_balls[f - 1][0] + all_balls[f - 1][1]) == 15) && ball == 0 && all_balls[f - 1][0] != 15) {  // Check if previous frame had a spare (15 in 2 balls) and only add the first ball, no strike
+    all_balls[f - 1][2] = all_balls[f][ball];
+    frame_scores[f - 1] += all_balls[f][ball];   // Add the current ball onto the spare count frame
+  }
 
+  // Strike logic
+
+  if ((all_balls[f - 1][0] == 15) && (ball != 2)) {
+    if (ball == 0) {
+    all_balls[f - 1][1] = all_balls[f][ball];
+    }
+
+    else if (ball == 1) {
+      all_balls[f - 1][2] = all_balls[f][ball];
+    }
+
+    frame_scores[f - 1] += all_balls[f][ball];    
+  }
+
+  // Strike logic (double)
+  if ((all_balls[f - 2][0] == 15) && (ball == 0) && (all_balls[f - 1][0] == 15)) {  
+    all_balls[f - 2][2] = all_balls[f][ball];
+    frame_scores[f - 2] += all_balls[f][ball];
+  }
+}
+
+/**********************************************************************************************************************
+State Machine Function Definitions
+**********************************************************************************************************************/
+/*-------------------------------------------------------------------------------------------------------------------*/
+/* What does this state do? */
+
+
+// currently a bug where the 10 frame balls don't show or frame score
+static void Frame10State(void) {
   static u8 i = 0;
-  static u8 ball_no = 0;
-  static u8 frame = 0;
-  static u8 all_balls[10][3] = {0};
-  static u8 frame_scores[10] = {0};
-  static u8 balls_sum = 0;
-  static bool frame_complete = FALSE;
-  static bool frame_adjusted = FALSE;
-  static u8 counter;
+  static u8 ball = 0;
+  static u8 frame = 9;
+  static u8 counter = 0;
+
+  if (ball == 3) {    // Gameover
+      if (WasButtonPressed(BUTTON0)) {
+        ButtonAcknowledge(BUTTON0);
+        DebugPrintf("Gameover");
+        i = 0;
+        ball = 0;
+        frame = 9;
+        counter = 0;
+        UserApp1_pfStateMachine = UserApp1Initialize;      
+    }
+  }
 
   // Initialize postions for frame score update
   frame_score_str.u16PixelColumnAddress = 3;
   frame_score_str.u16PixelRowAddress = TOP_FRAMES;
-
-  // Constantly update frame scores due to interference from updating ball scores
-  // Currently a bug where the 3 ball of frame 1 won't show tell the next ball is thrown in frame 2
 
   for (counter = 0; counter < 10; counter++) {
     DisplayFrameScore(frame_scores[counter] + prv_score);
@@ -258,21 +305,134 @@ static void UserApp1SM_Idle(void)
   
   prv_score = 0;    // Reset for next frame_score update 
 
-  if (frame == 5 && frame_adjusted == FALSE) {   // Set postions to the bottom set of frames
+
+  if (WasButtonPressed(BUTTON1)) {
+    ButtonAcknowledge(BUTTON1);
+    i++;
+    if (i >= sizeof(scores) / sizeof(scores[0])) i = 0;
+    DebugPrintf(scores[i]);
+    LcdClearPixels(&clear);
+    LcdLoadString(scores[i], LCD_FONT_SMALL, &confirm_score);
+  }
+
+  if (WasButtonPressed(BUTTON0)) {
+    ButtonAcknowledge(BUTTON0);
+    all_balls[frame][ball] += temp_scores[i];    // Put in that ball's score
+
+    SpareStrikeLogic(frame, ball);
+
+    switch (ball) {
+      case 0:
+        if (all_balls[frame][ball] == 15) {
+        LcdLoadString("X", LCD_FONT_SMALL, &ball_score_str);
+        }
+
+        else {
+          DisplayBall(all_balls[frame][ball], score_map, scores);
+        }
+        break;
+
+      case 1:
+        if (all_balls[frame][ball] == 15)
+        LcdLoadString("X", LCD_FONT_SMALL, &ball_score_str);
+
+        else if ((all_balls[frame][0] != 15) && (all_balls[frame][0] + all_balls[frame][1] == 15)) {
+          LcdLoadString("/", LCD_FONT_SMALL, &ball_score_str);
+        }
+        
+        else {
+          DisplayBall(all_balls[frame][ball], score_map, scores);
+        }
+        break;
+
+      case 2:
+        if (all_balls[frame][ball] == 15) {
+          LcdLoadString("X", LCD_FONT_SMALL, &ball_score_str);
+        }
+
+        else if ((all_balls[frame][1] != 15) && (all_balls[frame][1] + all_balls[frame][2] == 15)) {
+          LcdLoadString("/", LCD_FONT_SMALL, &ball_score_str);
+        }
+
+        else {
+          DisplayBall(all_balls[frame][ball], score_map, scores);
+        }
+        break;
+
+    }
+
+    frame_scores[frame] += all_balls[frame][ball];
+    ball++;
+    DebugPrintf("\n");
+    DebugPrintNumber(ball);
+
+    ball_score_img.u16ColumnStart += 7;
+    ball_score_str.u16PixelColumnAddress += 7;
+  }  
+}
+
+static void UserApp1SM_Idle(void)
+{
+  static u8 i = 0;
+  static u8 ball_no = 0;
+  static u8 frame = 0;
+  static u8 balls_sum = 0;
+  static bool frame_complete = FALSE;
+  static bool frame_adjusted = FALSE;
+  static u8 counter;
+
+    // Go to special frame 10 state
+    if (frame > 8 && ball_no == 0) {
+      i = 0;
+      ball_no = 0;
+      frame = 0;
+      balls_sum = 0;
+      frame_complete = FALSE;
+      frame_adjusted = FALSE;
+      ball_score_img.u16ColumnStart = 86;
+      ball_score_str.u16PixelColumnAddress = 86;
+      LcdClearPixels(&clear);
+      UserApp1_pfStateMachine = Frame10State;
+    }
+
+  // Initialize postions for frame score update
+  frame_score_str.u16PixelColumnAddress = 3;
+  frame_score_str.u16PixelRowAddress = TOP_FRAMES;
+
+  // Constantly update frame scores due to interference from updating ball scores
+  // Currently a bug where the 3 ball of frame 1 won't show tell the next ball is thrown in frame 2
+  // Best way I could think of doing this right now
+
+  for (counter = 0; counter < 10; counter++) {
+    DisplayFrameScore(frame_scores[counter] + prv_score);
+    prv_score += frame_scores[counter];
+    frame_score_str.u16PixelColumnAddress += 21;
+
+    if (counter == 4) {
+      frame_score_str.u16PixelRowAddress = BOTTOM_FRAMES;   // Move onto the bottom set of frames
+      frame_score_str.u16PixelColumnAddress = 3;
+    }  
+  }
+  
+  prv_score = 0;    // Reset for next frame_score update 
+
+  if (frame == 5 && frame_adjusted == FALSE) {   // Set ball score postions to the bottom set of frames
     ball_score_img.u16RowStart = U8_LCD_SMALL_FONT_LINE5;
     ball_score_img.u16ColumnStart = 2;
 
     ball_score_str.u16PixelRowAddress = U8_LCD_SMALL_FONT_LINE5;
     ball_score_str.u16PixelColumnAddress = 2;
-    frame_adjusted = TRUE;                       // if statement will not keep executing during the 6 frame causing issues
+    frame_adjusted = TRUE;                       // Makes sure the if statement will not keep executing during the 6 frame causing issues
   }
 
 
   if (WasButtonPressed(BUTTON1)) {
     ButtonAcknowledge(BUTTON1);
     i++;
-    DebugPrintf(scores[i]);
     if (i >= sizeof(scores) / sizeof(scores[0])) i = 0;
+    DebugPrintf(scores[i]);
+    LcdClearPixels(&clear);
+    LcdLoadString(scores[i], LCD_FONT_SMALL, &confirm_score);
   }
 
   if (WasButtonPressed(BUTTON0)) {
@@ -289,10 +449,7 @@ static void UserApp1SM_Idle(void)
       }
     }
 
-    // Spare logic
-    if (((all_balls[frame - 1][0] + all_balls[frame - 1][1]) == 15) && ball_no == 0) {  // Check if previous frame had a spare (15 in 2 balls) and only add the first ball
-      frame_scores[frame - 1] += all_balls[frame][ball_no];   // Add the current ball onto the spare count frame
-    }
+    SpareStrikeLogic(frame, ball_no);
 
     if (frame_complete || ball_no == 2) {
       DebugPrintf("Frame complete");
