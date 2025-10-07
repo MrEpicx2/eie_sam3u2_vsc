@@ -1,6 +1,7 @@
 # Embedded in Embedded Development
 
-[TOC]
+The active project lives in the bowling branch [here.](https://github.com/MrEpicx2/eie_sam3u2_vsc/blob/Bowling/firmware_common/application/user_app1.c)
+
 
 ## Setup
 
